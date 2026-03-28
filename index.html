@@ -1,0 +1,1457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aviator – Crash Game</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;800;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a0a0f;
+  --bg2: #111118;
+  --bg3: #1a1a25;
+  --card: #16161f;
+  --red: #e8232a;
+  --red2: #ff4444;
+  --green: #2ecc40;
+  --green2: #00ff88;
+  --gold: #f5c842;
+  --blue: #4ec8f4;
+  --white: #f0f0f0;
+  --muted: #666;
+  --border: rgba(255,255,255,0.08);
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{font-family:'Rajdhani',sans-serif;background:var(--bg);color:var(--white);overflow-x:hidden;min-height:100vh;}
+
+/* ══ ANIMATIONS ══ */
+@keyframes planeMove{0%{left:5%;bottom:15%}100%{left:90%;bottom:80%}}
+@keyframes planeFly{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(-12deg)}}
+@keyframes explode{0%{transform:scale(1);opacity:1}50%{transform:scale(3);opacity:0.8}100%{transform:scale(6);opacity:0}}
+@keyframes fadeIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+@keyframes popIn{from{transform:scale(0.6);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes glow{0%,100%{box-shadow:0 0 10px rgba(232,35,42,0.3)}50%{box-shadow:0 0 35px rgba(232,35,42,0.8)}}
+@keyframes greenGlow{0%,100%{box-shadow:0 0 10px rgba(46,204,64,0.3)}50%{box-shadow:0 0 35px rgba(46,204,64,0.8)}}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
+@keyframes shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.2}}
+@keyframes slideDown{from{transform:translateY(-20px);opacity:0}to{transform:translateY(0);opacity:1}}
+@keyframes ticker{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
+@keyframes rayRotate{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@keyframes countFlash{0%{color:#fff;transform:scale(1.2)}100%{color:var(--gold);transform:scale(1)}}
+@keyframes crashShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+@keyframes multiplierGrow{from{font-size:32px}to{font-size:52px}}
+@keyframes trailFade{0%{opacity:0.8}100%{opacity:0}}
+@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes scoreIn{0%{transform:translateY(-30px);opacity:0}60%{transform:translateY(5px)}100%{transform:translateY(0);opacity:1}}
+
+/* ══ TICKER ══ */
+.ticker-bar{background:linear-gradient(90deg,#0a0a0f,#1a0a0f,#0a0a0f);border-bottom:1px solid rgba(232,35,42,0.3);padding:8px 0;overflow:hidden;}
+.ticker-inner{display:flex;width:max-content;animation:ticker 22s linear infinite;}
+.t-item{white-space:nowrap;padding:0 30px;font-size:12px;font-weight:600;color:rgba(255,255,255,0.6);}
+.t-item b{color:var(--red2);}
+.t-item.win b{color:var(--green2);}
+
+/* ══ NAVBAR ══ */
+nav{
+  position:sticky;top:0;z-index:200;
+  background:rgba(10,10,15,0.95);backdrop-filter:blur(20px);
+  border-bottom:1px solid rgba(232,35,42,0.2);
+  padding:12px 16px;display:flex;align-items:center;justify-content:space-between;
+}
+.nav-logo{
+  font-family:'Orbitron',monospace;font-size:20px;font-weight:900;
+  color:var(--red);text-shadow:0 0 20px rgba(232,35,42,0.6);
+  display:flex;align-items:center;gap:8px;letter-spacing:2px;
+}
+.nav-logo span{color:var(--white);}
+.plane-logo{font-size:22px;animation:float 2s ease-in-out infinite;}
+.nav-right{display:flex;align-items:center;gap:8px;}
+.nav-bal{
+  background:rgba(245,200,66,0.1);border:1px solid rgba(245,200,66,0.3);
+  border-radius:20px;padding:6px 14px;font-size:13px;font-weight:700;
+  color:var(--gold);display:none;align-items:center;gap:5px;
+}
+.nav-bal.show{display:flex;}
+.btn-nav{
+  padding:8px 16px;border-radius:20px;font-family:'Rajdhani',sans-serif;
+  font-size:13px;font-weight:700;cursor:pointer;border:none;transition:all 0.2s;
+}
+.btn-login{background:rgba(255,255,255,0.08);color:#fff;border:1px solid rgba(255,255,255,0.15);}
+.btn-login:hover{background:rgba(255,255,255,0.15);}
+.btn-reg{background:linear-gradient(135deg,var(--red),#c01020);color:#fff;box-shadow:0 4px 15px rgba(232,35,42,0.4);}
+.btn-reg:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(232,35,42,0.6);}
+
+/* ══ PAGE SYSTEM ══ */
+.page{display:none;}
+.page.active{display:block;animation:fadeIn 0.4s ease;}
+
+/* ══ AUTH PAGES ══ */
+.auth-wrap{min-height:calc(100vh - 100px);display:flex;align-items:center;justify-content:center;padding:30px 16px;background:radial-gradient(ellipse at 50% 0%,rgba(232,35,42,0.1) 0%,transparent 60%);}
+.auth-card{
+  width:100%;max-width:380px;
+  background:var(--card);border:1px solid rgba(232,35,42,0.25);
+  border-radius:20px;padding:30px 22px;
+  box-shadow:0 20px 60px rgba(0,0,0,0.6),0 0 40px rgba(232,35,42,0.08);
+  animation:popIn 0.5s cubic-bezier(0.34,1.56,0.64,1);
+  position:relative;overflow:hidden;
+}
+.auth-card::before{content:'';position:absolute;top:-60%;left:-60%;width:220%;height:220%;background:radial-gradient(circle,rgba(232,35,42,0.04) 0%,transparent 55%);pointer-events:none;}
+.auth-plane{text-align:center;font-size:52px;margin-bottom:12px;animation:float 2s ease-in-out infinite;}
+.auth-title{font-family:'Orbitron',monospace;font-size:22px;font-weight:800;color:var(--red);text-align:center;margin-bottom:4px;letter-spacing:1px;}
+.auth-sub{font-size:13px;color:var(--muted);text-align:center;margin-bottom:22px;}
+.fg{margin-bottom:14px;}
+.fg label{display:block;font-size:11px;font-weight:700;color:rgba(255,255,255,0.4);text-transform:uppercase;letter-spacing:1px;margin-bottom:5px;}
+.fg input{
+  width:100%;padding:12px 14px;
+  background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.1);
+  border-radius:10px;font-family:'Rajdhani',sans-serif;font-size:14px;
+  color:#fff;outline:none;transition:border-color 0.2s,background 0.2s;
+}
+.fg input::placeholder{color:rgba(255,255,255,0.2);}
+.fg input:focus{border-color:rgba(232,35,42,0.5);background:rgba(232,35,42,0.04);}
+.btn-auth{
+  width:100%;padding:14px;border-radius:12px;border:none;
+  font-family:'Orbitron',monospace;font-size:15px;font-weight:700;
+  cursor:pointer;background:linear-gradient(135deg,#e8232a,#c01020);color:#fff;
+  box-shadow:0 6px 25px rgba(232,35,42,0.4);
+  transition:all 0.2s;position:relative;overflow:hidden;margin-top:4px;
+}
+.btn-auth::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,0.15),transparent);animation:shimmer 2s infinite;background-size:200%;}
+.btn-auth:hover{transform:translateY(-2px);box-shadow:0 10px 30px rgba(232,35,42,0.6);}
+.auth-link{text-align:center;margin-top:14px;font-size:13px;color:var(--muted);}
+.auth-link a{color:var(--red2);cursor:pointer;font-weight:700;}
+.divider{display:flex;align-items:center;gap:10px;margin:14px 0;}
+.div-line{flex:1;height:1px;background:var(--border);}
+.div-txt{font-size:11px;color:var(--muted);}
+
+/* ══ GAME PAGE ══ */
+.game-layout{display:flex;flex-direction:column;gap:0;max-width:480px;margin:0 auto;}
+
+/* MULTIPLIER HISTORY */
+.mult-history{
+  background:var(--bg2);border-bottom:1px solid var(--border);
+  padding:8px 12px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;
+  align-items:center;
+}
+.mult-history::-webkit-scrollbar{display:none;}
+.hist-badge{
+  flex-shrink:0;padding:4px 10px;border-radius:20px;
+  font-family:'Orbitron',monospace;font-size:11px;font-weight:700;
+  cursor:default;
+}
+.hb-low{background:rgba(78,200,244,0.15);color:var(--blue);border:1px solid rgba(78,200,244,0.2);}
+.hb-mid{background:rgba(245,200,66,0.15);color:var(--gold);border:1px solid rgba(245,200,66,0.2);}
+.hb-high{background:rgba(232,35,42,0.15);color:var(--red2);border:1px solid rgba(232,35,42,0.2);}
+.hb-mega{background:linear-gradient(135deg,rgba(232,35,42,0.3),rgba(245,200,66,0.2));color:var(--gold);border:1px solid rgba(245,200,66,0.4);animation:pulse 1s infinite;}
+
+/* GAME CANVAS AREA */
+.game-area{
+  position:relative;width:100%;height:320px;
+  background:radial-gradient(ellipse at 50% 100%,#1a0a08 0%,#0d0d14 60%,#080810 100%);
+  overflow:hidden;border-bottom:1px solid var(--border);
+}
+/* Rotating rays background */
+.rays{
+  position:absolute;top:50%;left:50%;width:600px;height:600px;
+  transform:translate(-50%,-50%);opacity:0.04;
+  background:conic-gradient(from 0deg,transparent 0deg,#fff 5deg,transparent 10deg,transparent 20deg,#fff 25deg,transparent 30deg,transparent 40deg,#fff 45deg,transparent 50deg,transparent 60deg,#fff 65deg,transparent 70deg,transparent 80deg,#fff 85deg,transparent 90deg,transparent 100deg,#fff 105deg,transparent 110deg,transparent 120deg,#fff 125deg,transparent 130deg,transparent 140deg,#fff 145deg,transparent 150deg,transparent 160deg,#fff 165deg,transparent 170deg,transparent 180deg,#fff 185deg,transparent 190deg,transparent 200deg,#fff 205deg,transparent 210deg,transparent 220deg,#fff 225deg,transparent 230deg,transparent 240deg,#fff 245deg,transparent 250deg,transparent 260deg,#fff 265deg,transparent 270deg,transparent 280deg,#fff 285deg,transparent 290deg,transparent 300deg,#fff 305deg,transparent 310deg,transparent 320deg,#fff 325deg,transparent 330deg,transparent 340deg,#fff 345deg,transparent 350deg,transparent 360deg);
+  animation:rayRotate 12s linear infinite;
+}
+.rays.active{opacity:0.07;}
+
+/* Graph canvas */
+#graphCanvas{position:absolute;inset:0;width:100%;height:100%;}
+
+/* Multiplier display */
+.mult-display{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-55%);
+  text-align:center;pointer-events:none;z-index:10;
+}
+.mult-num{
+  font-family:'Orbitron',monospace;font-size:48px;font-weight:900;
+  color:var(--white);text-shadow:0 0 30px rgba(255,255,255,0.5);
+  line-height:1;transition:color 0.3s;
+  display:block;
+}
+.mult-num.flying{color:var(--white);animation:pulse 0.5s ease-in-out infinite;}
+.mult-num.crashed{color:var(--red2);animation:crashShake 0.5s ease;}
+.mult-num.waiting{color:var(--muted);font-size:28px;}
+.mult-label{
+  font-size:13px;font-weight:600;color:rgba(255,255,255,0.5);
+  letter-spacing:2px;text-transform:uppercase;margin-top:4px;
+}
+
+/* PLANE */
+.plane-wrap{position:absolute;z-index:20;pointer-events:none;transition:left 0.1s linear,bottom 0.1s linear;}
+.plane-svg{width:60px;height:40px;filter:drop-shadow(0 0 12px rgba(232,35,42,0.9));}
+.plane-trail{
+  position:absolute;right:40px;top:50%;transform:translateY(-50%);
+  width:80px;height:3px;
+  background:linear-gradient(to left,rgba(232,35,42,0.8),transparent);
+  border-radius:2px;
+  animation:trailFade 0.3s ease-out infinite;
+}
+
+/* Explosion */
+.explosion{
+  position:absolute;z-index:30;pointer-events:none;display:none;
+  font-size:60px;transform:translate(-50%,-50%);
+}
+.explosion.show{display:block;animation:explode 0.8s ease-out forwards;}
+
+/* Status bar */
+.status-bar{
+  position:absolute;top:12px;left:12px;right:12px;
+  display:flex;justify-content:space-between;align-items:center;z-index:15;
+}
+.round-info{font-size:11px;color:rgba(255,255,255,0.3);font-weight:600;letter-spacing:1px;}
+.countdown-pill{
+  background:rgba(0,0,0,0.6);border:1px solid rgba(232,35,42,0.4);
+  border-radius:20px;padding:4px 12px;font-family:'Orbitron',monospace;
+  font-size:12px;font-weight:700;color:var(--red2);
+  display:none;align-items:center;gap:5px;
+}
+.countdown-pill.show{display:flex;}
+.cd-dot{width:6px;height:6px;border-radius:50%;background:var(--red2);animation:blink 0.8s infinite;}
+
+/* CRASH text overlay */
+.crash-overlay{
+  position:absolute;inset:0;background:rgba(232,35,42,0.15);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  z-index:25;pointer-events:none;opacity:0;transition:opacity 0.3s;
+}
+.crash-overlay.show{opacity:1;}
+.crash-text{font-family:'Orbitron',monospace;font-size:30px;font-weight:900;color:var(--red2);text-shadow:0 0 20px rgba(232,35,42,0.9);letter-spacing:2px;}
+.crash-mult{font-family:'Orbitron',monospace;font-size:20px;font-weight:700;color:rgba(255,255,255,0.6);margin-top:4px;}
+
+/* ══ BETTING PANEL ══ */
+.bet-panel{background:var(--bg2);padding:14px;border-bottom:1px solid var(--border);}
+.bet-tabs{display:flex;gap:0;margin-bottom:12px;background:var(--bg3);border-radius:8px;padding:3px;}
+.bet-tab{flex:1;padding:8px;text-align:center;font-size:12px;font-weight:700;cursor:pointer;border-radius:6px;transition:all 0.2s;color:var(--muted);}
+.bet-tab.active{background:var(--red);color:#fff;}
+.bet-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;}
+.bet-box{background:var(--bg3);border:1px solid var(--border);border-radius:12px;padding:12px;}
+.bet-lbl{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:6px;}
+.bet-input{
+  width:100%;background:transparent;border:none;outline:none;
+  font-family:'Orbitron',monospace;font-size:20px;font-weight:700;
+  color:var(--white);text-align:center;
+}
+.bet-presets{display:flex;gap:4px;margin-top:6px;justify-content:center;}
+.bet-preset{
+  background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.08);
+  border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;
+  color:rgba(255,255,255,0.5);cursor:pointer;transition:all 0.15s;
+}
+.bet-preset:hover{background:rgba(232,35,42,0.15);border-color:rgba(232,35,42,0.3);color:var(--red2);}
+
+.btn-bet{
+  width:100%;padding:16px;border-radius:12px;border:none;
+  font-family:'Orbitron',monospace;font-size:16px;font-weight:700;
+  cursor:pointer;transition:all 0.2s;position:relative;overflow:hidden;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+}
+.btn-bet::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,0.1),transparent);animation:shimmer 2s infinite;background-size:200%;}
+.btn-bet-place{
+  background:linear-gradient(135deg,var(--green),#1a8a2a);color:#fff;
+  box-shadow:0 6px 0 #0f5a1a,0 10px 25px rgba(46,204,64,0.3);
+  animation:greenGlow 2.5s infinite;
+}
+.btn-bet-place:hover{transform:translateY(-2px);}
+.btn-bet-place:active{transform:translateY(3px);box-shadow:0 3px 0 #0f5a1a;}
+.btn-bet-cashout{
+  background:linear-gradient(135deg,var(--red),#c01020);color:#fff;
+  box-shadow:0 6px 0 #800a10,0 10px 25px rgba(232,35,42,0.4);
+  animation:glow 1.5s infinite;display:none;
+}
+.btn-bet-cashout:hover{transform:translateY(-2px);}
+.btn-bet-cancel{background:rgba(255,255,255,0.08);color:var(--muted);border:1px solid var(--border);}
+
+/* Win popup */
+.win-popup{
+  position:fixed;top:30%;left:50%;transform:translate(-50%,-50%) scale(0);
+  background:linear-gradient(135deg,#1a2a1a,#0a1a0a);
+  border:2px solid var(--green2);border-radius:20px;padding:24px 30px;
+  text-align:center;z-index:300;
+  box-shadow:0 0 60px rgba(0,255,136,0.4);
+  transition:transform 0.4s cubic-bezier(0.34,1.56,0.64,1),opacity 0.3s;
+  opacity:0;
+}
+.win-popup.show{transform:translate(-50%,-50%) scale(1);opacity:1;}
+.win-emoji{font-size:48px;display:block;margin-bottom:8px;animation:float 1s ease-in-out infinite;}
+.win-title{font-family:'Orbitron',monospace;font-size:22px;font-weight:900;color:var(--green2);margin-bottom:4px;}
+.win-amount{font-family:'Orbitron',monospace;font-size:32px;font-weight:900;color:var(--gold);margin-bottom:4px;}
+.win-mult{font-size:14px;color:rgba(255,255,255,0.5);}
+
+/* Live bets table */
+.live-bets{background:var(--bg2);border-bottom:1px solid var(--border);}
+.lb-tabs{display:flex;border-bottom:1px solid var(--border);}
+.lb-tab{flex:1;padding:10px;text-align:center;font-size:12px;font-weight:700;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;transition:all 0.2s;}
+.lb-tab.active{color:var(--red2);border-bottom-color:var(--red2);}
+.lb-table{max-height:200px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(232,35,42,0.3) transparent;}
+.lb-table::-webkit-scrollbar{width:3px;}
+.lb-table::-webkit-scrollbar-thumb{background:rgba(232,35,42,0.3);border-radius:2px;}
+.lb-row{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;padding:8px 12px;font-size:12px;border-bottom:1px solid rgba(255,255,255,0.03);}
+.lb-row:hover{background:rgba(255,255,255,0.02);}
+.lb-header{background:var(--bg3);font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;position:sticky;top:0;}
+.lb-user{font-weight:600;color:rgba(255,255,255,0.7);}
+.lb-bet{color:var(--gold);}
+.lb-mult{font-family:'Orbitron',monospace;font-size:11px;}
+.lb-profit{font-weight:700;}
+.lb-profit.win{color:var(--green2);}
+.lb-profit.pending{color:var(--muted);}
+
+/* ══ DEPOSIT PAGE ══ */
+.deposit-wrap{padding:20px 16px;max-width:440px;margin:0 auto;}
+.dep-card{
+  background:var(--card);border:1px solid rgba(46,204,64,0.2);
+  border-radius:20px;padding:22px;
+  box-shadow:0 0 40px rgba(46,204,64,0.06);
+  animation:popIn 0.5s cubic-bezier(0.34,1.56,0.64,1);
+}
+.dep-title{font-family:'Orbitron',monospace;font-size:20px;font-weight:800;color:var(--green2);text-align:center;margin-bottom:4px;}
+.dep-sub{font-size:13px;color:var(--muted);text-align:center;margin-bottom:18px;}
+.presets-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;}
+.p-btn{
+  padding:11px 6px;border-radius:10px;border:1px solid rgba(255,255,255,0.1);
+  background:rgba(255,255,255,0.04);color:#fff;font-family:'Orbitron',monospace;
+  font-size:14px;cursor:pointer;transition:all 0.2s;font-weight:700;
+}
+.p-btn:hover,.p-btn.sel{background:rgba(46,204,64,0.12);border-color:var(--green2);color:var(--green2);}
+.upi-card{
+  background:rgba(46,204,64,0.05);border:1px solid rgba(46,204,64,0.2);
+  border-radius:14px;padding:16px;margin-bottom:12px;position:relative;overflow:hidden;
+}
+.upi-card::before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(46,204,64,0.04),transparent);animation:shimmer 2.5s infinite;background-size:200%;}
+.upi-label{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:8px;display:flex;align-items:center;gap:6px;}
+.upi-dot{width:6px;height:6px;border-radius:50%;background:var(--green2);animation:blink 1s infinite;}
+.upi-id-text{font-family:'Orbitron',monospace;font-size:18px;font-weight:800;color:var(--green2);margin-bottom:4px;}
+.upi-bank{display:inline-flex;align-items:center;gap:4px;background:rgba(46,204,64,0.1);border:1px solid rgba(46,204,64,0.2);color:var(--green);font-size:10px;font-weight:700;padding:2px 8px;border-radius:8px;margin-bottom:10px;}
+.upi-apps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px;}
+.upi-app{background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:8px 4px;text-align:center;cursor:pointer;transition:all 0.2s;font-size:10px;font-weight:700;color:rgba(255,255,255,0.6);}
+.upi-app:hover{background:rgba(46,204,64,0.1);border-color:var(--green2);color:var(--green2);}
+.upi-app-icon{font-size:18px;display:block;margin-bottom:2px;}
+.btn-copy-upi{
+  width:100%;padding:12px;border-radius:10px;border:none;
+  background:linear-gradient(135deg,var(--green),#1a8a2a);color:#fff;
+  font-family:'Orbitron',monospace;font-size:13px;font-weight:700;
+  cursor:pointer;transition:all 0.2s;position:relative;overflow:hidden;
+  display:flex;align-items:center;justify-content:center;gap:6px;
+}
+.btn-copy-upi::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,0.15),transparent);animation:shimmer 2s infinite;background-size:200%;}
+.btn-copy-upi.copied{background:linear-gradient(135deg,var(--gold),var(--red));}
+.qr-wrap{display:flex;flex-direction:column;align-items:center;background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:12px;}
+.qr-frame{width:140px;height:140px;background:#fff;border-radius:10px;padding:8px;position:relative;overflow:hidden;margin-bottom:8px;}
+.qr-scan-line{position:absolute;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--green2),transparent);animation:qrScan 2s ease-in-out infinite;box-shadow:0 0 8px var(--green2);}
+@keyframes qrScan{0%{top:0;opacity:0}10%{opacity:1}90%{opacity:1}100%{top:140px;opacity:0}}
+.qr-lbl{font-size:11px;color:var(--muted);text-align:center;}
+.qr-lbl b{color:var(--green2);}
+.pay-steps2{margin-bottom:12px;}
+.ps-row{display:flex;align-items:flex-start;gap:8px;margin-bottom:10px;}
+.ps-num{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,var(--red),#c01020);display:flex;align-items:center;justify-content:center;font-family:'Orbitron',monospace;font-size:11px;font-weight:800;color:#fff;flex-shrink:0;}
+.ps-text{font-size:13px;color:rgba(255,255,255,0.65);line-height:1.5;}
+.ps-text b{color:var(--green2);}
+.btn-confirm-dep{width:100%;padding:14px;border-radius:12px;border:none;background:linear-gradient(135deg,var(--green),#1a8a2a);color:#fff;font-family:'Orbitron',monospace;font-size:15px;font-weight:700;cursor:pointer;box-shadow:0 6px 0 #0f5a1a,0 10px 25px rgba(46,204,64,0.3);transition:all 0.2s;display:flex;align-items:center;justify-content:center;gap:8px;}
+.btn-confirm-dep:hover{transform:translateY(-2px);}
+
+/* ══ WITHDRAW PAGE ══ */
+.wd-card{background:var(--card);border:1px solid rgba(78,200,244,0.2);border-radius:20px;padding:22px;box-shadow:0 0 40px rgba(78,200,244,0.06);animation:popIn 0.5s cubic-bezier(0.34,1.56,0.64,1);}
+.wd-title{font-family:'Orbitron',monospace;font-size:20px;font-weight:800;color:var(--blue);text-align:center;margin-bottom:4px;}
+.wd-bal{background:rgba(78,200,244,0.08);border:1px solid rgba(78,200,244,0.2);border-radius:12px;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;}
+.wd-bal-lbl{font-size:12px;color:var(--muted);font-weight:600;}
+.wd-bal-val{font-family:'Orbitron',monospace;font-size:20px;font-weight:800;color:var(--gold);}
+.btn-wd{width:100%;padding:14px;border-radius:12px;border:none;background:linear-gradient(135deg,var(--blue),#1a6ef5);color:#fff;font-family:'Orbitron',monospace;font-size:15px;font-weight:700;cursor:pointer;box-shadow:0 6px 0 #1040a0;transition:all 0.2s;display:flex;align-items:center;justify-content:center;gap:8px;margin-top:14px;}
+.btn-wd:hover{transform:translateY(-2px);}
+
+/* ══ BOTTOM NAV ══ */
+.bottom-nav{
+  position:fixed;bottom:0;left:0;right:0;z-index:100;
+  background:rgba(10,10,15,0.98);backdrop-filter:blur(16px);
+  border-top:1px solid rgba(232,35,42,0.2);
+  display:none;grid-template-columns:repeat(5,1fr);padding:8px 4px 14px;
+}
+.bottom-nav.show{display:grid;}
+.bn-btn{display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;padding:5px;border-radius:8px;transition:background 0.2s;background:transparent;border:none;}
+.bn-btn:hover,.bn-btn.active{background:rgba(232,35,42,0.08);}
+.bn-icon{font-size:18px;}
+.bn-lbl{font-size:9px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;}
+.bn-btn.active .bn-lbl{color:var(--red2);}
+
+.has-bottom{padding-bottom:80px;}
+
+/* ══ TOAST ══ */
+.toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--card);border:1px solid rgba(232,35,42,0.3);color:#fff;padding:10px 20px;border-radius:12px;font-size:13px;font-weight:700;opacity:0;pointer-events:none;z-index:999;transition:opacity 0.3s,transform 0.3s;white-space:nowrap;}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+/* ══ MODAL ══ */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.8);z-index:400;align-items:center;justify-content:center;backdrop-filter:blur(6px);}
+.modal-overlay.open{display:flex;}
+.modal-box{background:var(--card);border:1px solid rgba(232,35,42,0.3);border-radius:20px;padding:28px 20px;text-align:center;width:calc(100% - 32px);max-width:320px;animation:popIn 0.4s cubic-bezier(0.34,1.56,0.64,1);}
+.m-icon{font-size:48px;display:block;margin-bottom:12px;animation:float 2s ease-in-out infinite;}
+.m-title{font-family:'Orbitron',monospace;font-size:20px;font-weight:800;color:var(--red);margin-bottom:8px;}
+.m-body{font-size:13px;color:var(--muted);line-height:1.6;margin-bottom:18px;}
+.m-btn{display:block;width:100%;padding:13px;border-radius:12px;border:none;font-family:'Orbitron',monospace;font-size:14px;font-weight:700;cursor:pointer;background:linear-gradient(135deg,var(--red),#c01020);color:#fff;box-shadow:0 4px 15px rgba(232,35,42,0.4);margin-bottom:8px;text-decoration:none;}
+.m-btn-wa{background:linear-gradient(135deg,#25d366,#128c7e);}
+.m-close{width:100%;padding:10px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;font-family:'Rajdhani',sans-serif;font-size:13px;}
+
+/* Confetti */
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:9999;display:none;}
+
+/* Landing page */
+.landing{padding:60px 20px 40px;text-align:center;background:radial-gradient(ellipse at 50% 0%,rgba(232,35,42,0.12) 0%,transparent 60%);}
+.landing-plane{font-size:80px;display:block;margin:0 auto 20px;animation:float 3s ease-in-out infinite;}
+.landing h1{font-family:'Orbitron',monospace;font-size:clamp(28px,8vw,48px);font-weight:900;color:#fff;margin-bottom:10px;letter-spacing:2px;}
+.landing h1 em{color:var(--red);font-style:normal;text-shadow:0 0 20px rgba(232,35,42,0.5);}
+.landing-sub{font-size:15px;color:var(--muted);margin-bottom:28px;line-height:1.6;}
+.landing-btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:40px;}
+.l-btn{padding:14px 28px;border-radius:30px;font-family:'Orbitron',monospace;font-size:15px;font-weight:700;cursor:pointer;border:none;transition:all 0.2s;}
+.l-btn-play{background:linear-gradient(135deg,var(--red),#c01020);color:#fff;box-shadow:0 6px 25px rgba(232,35,42,0.5);animation:glow 2.5s infinite;}
+.l-btn-play:hover{transform:translateY(-3px);}
+.l-btn-login{background:rgba(255,255,255,0.08);color:#fff;border:1px solid rgba(255,255,255,0.2);}
+.landing-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:380px;margin:0 auto;}
+.l-stat{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px 8px;text-align:center;}
+.l-stat-num{font-family:'Orbitron',monospace;font-size:20px;font-weight:800;color:var(--red2);display:block;}
+.l-stat-lbl{font-size:10px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:0.5px;}
+</style>
+</head>
+<body>
+
+<!-- TICKER -->
+<div class="ticker-bar">
+  <div class="ticker-inner">
+    <span class="t-item"><b>✈️</b> Aviator Crash Game</span>
+    <span class="t-item win"><b>rahul***</b> won ₹1,240 at 6.20x 🎉</span>
+    <span class="t-item"><b>priya***</b> cashed out ₹450 at 2.25x</span>
+    <span class="t-item win"><b>amit***</b> won ₹3,600 at 18.00x 🚀</span>
+    <span class="t-item"><b>sneha***</b> bet ₹100</span>
+    <span class="t-item win"><b>rohan***</b> won ₹780 at 3.90x</span>
+    <span class="t-item"><b>💰</b> UPI: 7016251020@mbk</span>
+    <span class="t-item win"><b>kiran***</b> won ₹2,200 at 11.00x 🔥</span>
+    <span class="t-item"><b>✈️</b> Aviator Crash Game</span>
+    <span class="t-item win"><b>rahul***</b> won ₹1,240 at 6.20x 🎉</span>
+    <span class="t-item"><b>priya***</b> cashed out ₹450 at 2.25x</span>
+    <span class="t-item win"><b>amit***</b> won ₹3,600 at 18.00x 🚀</span>
+    <span class="t-item"><b>sneha***</b> bet ₹100</span>
+    <span class="t-item win"><b>rohan***</b> won ₹780 at 3.90x</span>
+    <span class="t-item"><b>💰</b> UPI: 7016251020@mbk</span>
+    <span class="t-item win"><b>kiran***</b> won ₹2,200 at 11.00x 🔥</span>
+  </div>
+</div>
+
+<!-- NAVBAR -->
+<nav>
+  <div class="nav-logo"><span class="plane-logo">✈️</span>AVI<span>ATOR</span></div>
+  <div class="nav-right">
+    <div class="nav-bal" id="navBal">💰 ₹<span id="navBalAmt">0.00</span></div>
+    <button class="btn-nav btn-login" onclick="showPage('login')" id="navLoginBtn">Login</button>
+    <button class="btn-nav btn-reg" onclick="showPage('register')" id="navRegBtn">Register</button>
+  </div>
+</nav>
+
+<!-- ════ PAGE: LANDING ════ -->
+<div class="page active" id="page-landing">
+  <div class="landing">
+    <span class="landing-plane">✈️</span>
+    <h1>PLACE BET<br><em>CASH OUT</em><br>WIN BIG!</h1>
+    <p class="landing-sub">India's #1 Aviator Crash Game<br>Real money · Instant UPI withdrawal · 24/7 Live</p>
+    <div class="landing-btns">
+      <button class="l-btn l-btn-play" onclick="showPage('register')">✈️ Play Now!</button>
+      <button class="l-btn l-btn-login" onclick="showPage('login')">🔑 Login</button>
+    </div>
+    <div class="landing-stats">
+      <div class="l-stat"><span class="l-stat-num">12K+</span><div class="l-stat-lbl">Players</div></div>
+      <div class="l-stat"><span class="l-stat-num">₹8L+</span><div class="l-stat-lbl">Paid Out</div></div>
+      <div class="l-stat"><span class="l-stat-num">200x</span><div class="l-stat-lbl">Max Win</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ════ PAGE: LOGIN ════ -->
+<div class="page" id="page-login">
+  <div class="auth-wrap">
+    <div class="auth-card">
+      <div class="auth-plane">✈️</div>
+      <div class="auth-title">WELCOME BACK</div>
+      <div class="auth-sub">Login to fly & win big</div>
+      <div class="fg"><label>Email / Username</label><input type="text" id="loginId" placeholder="Enter email or username"></div>
+      <div class="fg"><label>Password</label><input type="password" id="loginPw" placeholder="Your password"></div>
+      <button class="btn-auth" onclick="doLogin()">🚀 LOGIN</button>
+      <div class="divider"><div class="div-line"></div><div class="div-txt">OR</div><div class="div-line"></div></div>
+      <div class="auth-link">New player? <a onclick="showPage('register')">Register Free ✈️</a></div>
+      <div class="auth-link" style="margin-top:8px"><a onclick="showPage('landing')" style="color:var(--muted)">← Back</a></div>
+    </div>
+  </div>
+</div>
+
+<!-- ════ PAGE: REGISTER ════ -->
+<div class="page" id="page-register">
+  <div class="auth-wrap">
+    <div class="auth-card">
+      <div class="auth-plane">✈️</div>
+      <div class="auth-title">JOIN NOW</div>
+      <div class="auth-sub">Create account & get ₹20 free bonus!</div>
+      <div class="fg"><label>Username</label><input type="text" id="regU" placeholder="Choose username"></div>
+      <div class="fg"><label>Mobile Number</label><input type="tel" id="regM" placeholder="10-digit mobile" maxlength="10"></div>
+      <div class="fg"><label>Email</label><input type="email" id="regE" placeholder="your@email.com"></div>
+      <div class="fg"><label>Password</label><input type="password" id="regP" placeholder="Create password"></div>
+      <div class="fg"><label>Confirm Password</label><input type="password" id="regP2" placeholder="Repeat password"></div>
+      <button class="btn-auth" onclick="doRegister()">✈️ CREATE ACCOUNT</button>
+      <div class="auth-link" style="margin-top:14px">Have account? <a onclick="showPage('login')">Login 🔑</a></div>
+      <div class="auth-link" style="margin-top:8px"><a onclick="showPage('landing')" style="color:var(--muted)">← Back</a></div>
+    </div>
+  </div>
+</div>
+
+<!-- ════ PAGE: GAME ════ -->
+<div class="page has-bottom" id="page-game">
+  <!-- Multiplier History -->
+  <div class="mult-history" id="multHistory">
+    <div class="hist-badge hb-low">1.24x</div>
+    <div class="hist-badge hb-mid">3.81x</div>
+    <div class="hist-badge hb-low">1.40x</div>
+    <div class="hist-badge hb-mid">1.82x</div>
+    <div class="hist-badge hb-high">3.17x</div>
+    <div class="hist-badge hb-low">1.05x</div>
+    <div class="hist-badge hb-mega">47.5x</div>
+    <div class="hist-badge hb-mid">2.35x</div>
+    <div class="hist-badge hb-low">1.68x</div>
+  </div>
+
+  <!-- Game Canvas -->
+  <div class="game-area" id="gameArea">
+    <div class="rays" id="raysEl"></div>
+    <canvas id="graphCanvas"></canvas>
+
+    <!-- Status -->
+    <div class="status-bar">
+      <div class="round-info">ROUND #<span id="roundNum">1247</span></div>
+      <div class="countdown-pill" id="cdPill"><span class="cd-dot"></span>NEXT: <span id="cdNum">5</span>s</div>
+    </div>
+
+    <!-- Plane -->
+    <div class="plane-wrap" id="planeWrap" style="left:8%;bottom:10%;">
+      <div class="plane-trail" id="planeTrail"></div>
+      <svg class="plane-svg" viewBox="0 0 80 50" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <filter id="planeGlow">
+            <feGaussianBlur stdDeviation="2" result="blur"/>
+            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+        <!-- Body -->
+        <path d="M10,28 L65,22 L75,26 L65,30 L10,32 Z" fill="#e8232a" filter="url(#planeGlow)"/>
+        <!-- Nose -->
+        <path d="M65,22 L80,26 L65,30 Z" fill="#c01020"/>
+        <!-- Wing top -->
+        <path d="M30,24 L50,10 L55,24 Z" fill="#e8232a"/>
+        <!-- Wing bottom -->
+        <path d="M35,30 L45,42 L50,30 Z" fill="#c01020"/>
+        <!-- Tail -->
+        <path d="M10,28 L5,20 L18,26 Z" fill="#c01020"/>
+        <path d="M10,32 L5,40 L18,30 Z" fill="#e8232a"/>
+        <!-- Window -->
+        <circle cx="55" cy="26" r="3" fill="rgba(255,255,255,0.4)"/>
+        <!-- Engine glow -->
+        <circle cx="20" cy="30" r="4" fill="rgba(255,150,0,0.6)"/>
+        <circle cx="20" cy="30" r="2" fill="rgba(255,200,0,0.8)"/>
+      </svg>
+    </div>
+
+    <!-- Explosion -->
+    <div class="explosion" id="explosionEl">💥</div>
+
+    <!-- Crash overlay -->
+    <div class="crash-overlay" id="crashOverlay">
+      <div class="crash-text">FLEW AWAY!</div>
+      <div class="crash-mult" id="crashMult">@ 2.35x</div>
+    </div>
+
+    <!-- Multiplier display -->
+    <div class="mult-display">
+      <span class="mult-num waiting" id="multNum">Waiting...</span>
+      <div class="mult-label" id="multLabel">Next round starting</div>
+    </div>
+  </div>
+
+  <!-- Bet Panel -->
+  <div class="bet-panel">
+    <div class="bet-tabs">
+      <div class="bet-tab active" onclick="switchTab('manual')">Manual</div>
+      <div class="bet-tab" onclick="switchTab('auto')">Auto</div>
+    </div>
+
+    <div class="bet-row">
+      <div class="bet-box">
+        <div class="bet-lbl">💰 Bet Amount (₹)</div>
+        <input class="bet-input" type="number" id="betAmt" value="10" min="1">
+        <div class="bet-presets">
+          <span class="bet-preset" onclick="setBet(10)">₹10</span>
+          <span class="bet-preset" onclick="setBet(50)">₹50</span>
+          <span class="bet-preset" onclick="setBet(100)">₹100</span>
+          <span class="bet-preset" onclick="setBet(500)">₹500</span>
+        </div>
+      </div>
+      <div class="bet-box">
+        <div class="bet-lbl">🎯 Auto Cashout (x)</div>
+        <input class="bet-input" type="number" id="autoCashout" value="2.00" min="1.01" step="0.01">
+        <div class="bet-presets">
+          <span class="bet-preset" onclick="setAuto(1.5)">1.5x</span>
+          <span class="bet-preset" onclick="setAuto(2)">2x</span>
+          <span class="bet-preset" onclick="setAuto(5)">5x</span>
+          <span class="bet-preset" onclick="setAuto(10)">10x</span>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn-bet btn-bet-place" id="btnPlaceBet" onclick="placeBet()">✈️ PLACE BET</button>
+    <button class="btn-bet btn-bet-cashout" id="btnCashout" onclick="cashout()">💰 CASH OUT <span id="cashoutVal">₹0</span></button>
+    <button class="btn-bet btn-bet-cancel" id="btnCancel" onclick="cancelBet()" style="display:none;margin-top:8px;width:100%;padding:10px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;font-family:'Rajdhani',sans-serif;font-size:13px;">✕ Cancel Bet</button>
+  </div>
+
+  <!-- Live Bets -->
+  <div class="live-bets">
+    <div class="lb-tabs">
+      <div class="lb-tab active">All Bets</div>
+      <div class="lb-tab" onclick="showToast('My Bets coming soon!')">My Bets</div>
+      <div class="lb-tab" onclick="showToast('Top coming soon!')">Top</div>
+    </div>
+    <div class="lb-table">
+      <div class="lb-row lb-header">
+        <div>Player</div><div>Bet</div><div>Mult</div><div>Profit</div>
+      </div>
+      <div id="liveBetsBody">
+        <!-- populated by JS -->
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════ PAGE: DEPOSIT ════ -->
+<div class="page has-bottom" id="page-deposit">
+  <div class="deposit-wrap">
+    <div class="dep-card">
+      <div class="dep-title">💰 ADD FUNDS</div>
+      <div class="dep-sub">Add money to play Aviator via UPI</div>
+      <div class="fg"><label>Amount (₹)</label><input type="number" id="depAmt" placeholder="Min ₹10" min="10"></div>
+      <div class="presets-grid">
+        <button class="p-btn" onclick="setDep(50)">₹50</button>
+        <button class="p-btn" onclick="setDep(100)">₹100</button>
+        <button class="p-btn" onclick="setDep(200)">₹200</button>
+        <button class="p-btn" onclick="setDep(500)">₹500</button>
+        <button class="p-btn" onclick="setDep(1000)">₹1000</button>
+        <button class="p-btn" onclick="setDep(2000)">₹2000</button>
+      </div>
+      <div class="upi-card">
+        <div class="upi-label"><span class="upi-dot"></span>UPI · Secure Payment</div>
+        <div class="upi-id-text">7016251020@mbk</div>
+        <div class="upi-bank">🏦 MBK Bank</div>
+        <div class="upi-apps">
+          <div class="upi-app" onclick="openUPI()"><span class="upi-app-icon">🟢</span>GPay</div>
+          <div class="upi-app" onclick="openUPI()"><span class="upi-app-icon">🟣</span>PhonePe</div>
+          <div class="upi-app" onclick="openUPI()"><span class="upi-app-icon">🔵</span>Paytm</div>
+          <div class="upi-app" onclick="openUPI()"><span class="upi-app-icon">🟠</span>BHIM</div>
+        </div>
+        <button class="btn-copy-upi" id="copyUpiBtn" onclick="copyUPI()">📋 Copy UPI — 7016251020@mbk</button>
+      </div>
+      <div class="qr-wrap">
+        <div class="qr-frame">
+          <div class="qr-scan-line"></div>
+          <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%">
+            <rect width="100" height="100" fill="white"/>
+            <rect x="5" y="5" width="28" height="28" fill="none" stroke="#000" stroke-width="3" rx="2"/>
+            <rect x="9" y="9" width="20" height="20" fill="#000" rx="1"/>
+            <rect x="12" y="12" width="14" height="14" fill="white" rx="1"/>
+            <rect x="15" y="15" width="8" height="8" fill="#000" rx="1"/>
+            <rect x="67" y="5" width="28" height="28" fill="none" stroke="#000" stroke-width="3" rx="2"/>
+            <rect x="71" y="9" width="20" height="20" fill="#000" rx="1"/>
+            <rect x="74" y="12" width="14" height="14" fill="white" rx="1"/>
+            <rect x="77" y="15" width="8" height="8" fill="#000" rx="1"/>
+            <rect x="5" y="67" width="28" height="28" fill="none" stroke="#000" stroke-width="3" rx="2"/>
+            <rect x="9" y="71" width="20" height="20" fill="#000" rx="1"/>
+            <rect x="12" y="74" width="14" height="14" fill="white" rx="1"/>
+            <rect x="15" y="77" width="8" height="8" fill="#000" rx="1"/>
+            <rect x="38" y="5" width="5" height="5" fill="#000"/><rect x="45" y="5" width="5" height="5" fill="#000"/>
+            <rect x="55" y="5" width="5" height="5" fill="#000"/><rect x="38" y="12" width="5" height="5" fill="#000"/>
+            <rect x="52" y="12" width="5" height="5" fill="#000"/><rect x="45" y="19" width="5" height="5" fill="#000"/>
+            <rect x="5" y="38" width="5" height="5" fill="#000"/><rect x="22" y="38" width="5" height="5" fill="#000"/>
+            <rect x="38" y="38" width="5" height="5" fill="#000"/><rect x="55" y="38" width="5" height="5" fill="#000"/>
+            <rect x="68" y="38" width="5" height="5" fill="#000"/><rect x="82" y="38" width="5" height="5" fill="#000"/>
+            <rect x="92" y="38" width="5" height="5" fill="#000"/><rect x="5" y="48" width="5" height="5" fill="#000"/>
+            <rect x="38" y="48" width="5" height="5" fill="#000"/><rect x="52" y="48" width="5" height="5" fill="#000"/>
+            <rect x="68" y="48" width="5" height="5" fill="#000"/><rect x="85" y="48" width="5" height="5" fill="#000"/>
+            <rect x="5" y="58" width="5" height="5" fill="#000"/><rect x="15" y="58" width="5" height="5" fill="#000"/>
+            <rect x="25" y="58" width="5" height="5" fill="#000"/><rect x="45" y="58" width="5" height="5" fill="#000"/>
+            <rect x="62" y="58" width="5" height="5" fill="#000"/><rect x="78" y="58" width="5" height="5" fill="#000"/>
+            <rect x="92" y="58" width="5" height="5" fill="#000"/><rect x="38" y="68" width="5" height="5" fill="#000"/>
+            <rect x="55" y="68" width="5" height="5" fill="#000"/><rect x="72" y="68" width="5" height="5" fill="#000"/>
+            <rect x="88" y="68" width="5" height="5" fill="#000"/><rect x="38" y="78" width="5" height="5" fill="#000"/>
+            <rect x="48" y="78" width="5" height="5" fill="#000"/><rect x="65" y="78" width="5" height="5" fill="#000"/>
+            <rect x="82" y="78" width="5" height="5" fill="#000"/><rect x="38" y="88" width="5" height="5" fill="#000"/>
+            <rect x="55" y="88" width="5" height="5" fill="#000"/><rect x="72" y="88" width="5" height="5" fill="#000"/>
+            <rect x="92" y="88" width="5" height="5" fill="#000"/>
+            <rect x="43" y="43" width="14" height="14" rx="2" fill="#e8232a"/>
+            <text x="50" y="53" font-size="7" fill="white" text-anchor="middle" font-weight="bold">UPI</text>
+          </svg>
+        </div>
+        <div class="qr-lbl">Scan & Pay · <b>7016251020@mbk</b></div>
+      </div>
+      <div class="pay-steps2">
+        <div class="ps-row"><div class="ps-num">1</div><div class="ps-text">Open <b>GPay / PhonePe / Paytm</b></div></div>
+        <div class="ps-row"><div class="ps-num">2</div><div class="ps-text">Send to UPI: <b>7016251020@mbk</b></div></div>
+        <div class="ps-row"><div class="ps-num">3</div><div class="ps-text">Screenshot the payment receipt</div></div>
+        <div class="ps-row"><div class="ps-num">4</div><div class="ps-text">Tap <b>"Confirm Payment"</b> to add balance!</div></div>
+      </div>
+      
+      <!-- UTR / Transaction ID section -->
+      <div id="utrSection" style="display:none;margin-bottom:14px;">
+        <div style="background:rgba(245,200,66,0.06);border:1.5px solid rgba(245,200,66,0.25);border-radius:14px;padding:16px;">
+          <div style="font-size:11px;font-weight:700;color:rgba(255,255,255,0.4);text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;display:flex;align-items:center;gap:6px;">
+            <span style="width:6px;height:6px;border-radius:50%;background:#f5c842;display:inline-block;animation:blink 1s infinite;"></span>
+            Enter Payment Details
+          </div>
+          <div class="fg" style="margin-bottom:10px;">
+            <label>📋 UTR / Transaction ID</label>
+            <input type="text" id="utrInput" placeholder="Enter 12-digit UTR number" maxlength="20"
+              style="width:100%;padding:12px 14px;background:rgba(255,255,255,0.05);border:1.5px solid rgba(245,200,66,0.3);border-radius:10px;font-family:'Orbitron',monospace;font-size:13px;color:#fff;outline:none;letter-spacing:1px;">
+          </div>
+          <div class="fg" style="margin-bottom:10px;">
+            <label>📱 Paid From Mobile</label>
+            <input type="tel" id="paidMobile" placeholder="Mobile used for UPI payment" maxlength="10"
+              style="width:100%;padding:12px 14px;background:rgba(255,255,255,0.05);border:1.5px solid rgba(245,200,66,0.3);border-radius:10px;font-family:'Rajdhani',sans-serif;font-size:14px;color:#fff;outline:none;">
+          </div>
+          <div style="font-size:11px;color:rgba(255,255,255,0.3);line-height:1.7;margin-bottom:12px;">
+            ℹ️ UTR is a 12-digit number found in your UPI payment receipt.<br>
+            Your payment will be verified and balance added within <b style="color:#f5c842">5–30 minutes</b>.
+          </div>
+          <button class="btn-confirm-dep" id="submitDepBtn" onclick="submitDepositRequest()" style="margin:0;">
+            ✅ Submit Payment Proof
+          </button>
+        </div>
+      </div>
+
+      <!-- Pending requests list -->
+      <div id="pendingDepsWrap" style="display:none;margin-bottom:14px;">
+        <div style="font-size:11px;font-weight:700;color:rgba(255,255,255,0.3);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;">⏳ Pending Requests</div>
+        <div id="pendingDepsList"></div>
+      </div>
+
+      <button class="btn-confirm-dep" id="iHavePaidBtn" onclick="showUTRSection()">
+        ✅ I Have Paid — Enter Details
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ════ PAGE: WITHDRAW ════ -->
+<div class="page has-bottom" id="page-withdraw">
+  <div class="deposit-wrap">
+    <div class="wd-card">
+      <div class="wd-title">💸 WITHDRAW</div>
+      <div class="dep-sub" style="text-align:center;color:var(--muted);font-size:13px;margin-bottom:16px;">Transfer winnings to your UPI</div>
+      <div class="wd-bal">
+        <div class="wd-bal-lbl">Available Balance</div>
+        <div class="wd-bal-val">₹<span id="wdBalAmt">0.00</span></div>
+      </div>
+      <div class="fg"><label>Your UPI ID</label><input type="text" id="wdUpi" placeholder="yourname@bank"></div>
+      <div class="fg"><label>Your Name</label><input type="text" id="wdName" placeholder="Full name"></div>
+      <div class="fg"><label>Amount (₹)</label><input type="number" id="wdAmt" placeholder="Min ₹100"></div>
+      <div class="fg"><label>Mobile</label><input type="tel" id="wdMob" placeholder="10-digit mobile" maxlength="10"></div>
+      <div style="background:rgba(78,200,244,0.06);border:1px solid rgba(78,200,244,0.15);border-radius:10px;padding:10px 12px;margin-bottom:4px;">
+        <div style="font-size:12px;color:rgba(255,255,255,0.4);line-height:1.8;">⏱ Processing: <b style="color:var(--blue)">1–24 hours</b> · Min: <b style="color:var(--blue)">₹100</b></div>
+      </div>
+      <button class="btn-wd" onclick="submitWd()">💸 REQUEST WITHDRAWAL</button>
+      <a href="https://whatsapp.com/channel/0029Vb6SUGPF6sms8up5lt1u" target="_blank" style="display:flex;align-items:center;justify-content:center;gap:8px;background:#25d366;color:#fff;border-radius:12px;padding:12px;font-family:'Orbitron',monospace;font-size:13px;font-weight:700;text-decoration:none;margin-top:10px;">💬 WhatsApp Support</a>
+    </div>
+  </div>
+</div>
+
+<!-- BOTTOM NAV -->
+<div class="bottom-nav" id="bottomNav">
+  <button class="bn-btn active" onclick="showBotTab('game')" id="bn-game"><span class="bn-icon">✈️</span><div class="bn-lbl">Play</div></button>
+  <button class="bn-btn" onclick="showBotTab('deposit')" id="bn-deposit"><span class="bn-icon">💰</span><div class="bn-lbl">Deposit</div></button>
+  <button class="bn-btn" onclick="showBotTab('withdraw')" id="bn-withdraw"><span class="bn-icon">💸</span><div class="bn-lbl">Withdraw</div></button>
+  <button class="bn-btn" onclick="showToast('📊 History coming soon!')"><span class="bn-icon">📋</span><div class="bn-lbl">History</div></button>
+  <button class="bn-btn" onclick="doLogout()"><span class="bn-icon">👋</span><div class="bn-lbl">Logout</div></button>
+</div>
+
+<!-- WIN POPUP -->
+<div class="win-popup" id="winPopup">
+  <span class="win-emoji">🎉</span>
+  <div class="win-title">YOU WON!</div>
+  <div class="win-amount" id="winAmount">₹0.00</div>
+  <div class="win-mult" id="winMult">at 2.00x</div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modal">
+  <div class="modal-box">
+    <span class="m-icon" id="mIcon">✈️</span>
+    <div class="m-title" id="mTitle">Title</div>
+    <div class="m-body" id="mBody">Body</div>
+    <a href="https://whatsapp.com/channel/0029Vb6SUGPF6sms8up5lt1u" target="_blank" class="m-btn m-btn-wa">💬 WhatsApp Support</a>
+    <button class="m-btn" id="mBtn" onclick="closeModal()">✅ Continue</button>
+    <button class="m-close" onclick="closeModal()">Close</button>
+  </div>
+</div>
+
+<canvas id="confetti"></canvas>
+<div class="toast" id="toast"></div>
+
+<script>
+// ══════════════════════════════
+//  STATE
+// ══════════════════════════════
+let currentUser = null;
+let balance = 0;
+let gameState = 'waiting'; // waiting | flying | crashed
+let multiplier = 1.00;
+let betPlaced = false;
+let betAmount = 0;
+let cashedOut = false;
+let roundNumber = 1247;
+let gameTimer = null;
+let graphPoints = [];
+let animFrame = null;
+let crashAt = 2.0;
+let countdown = 5;
+let cdTimer = null;
+let fakePlayers = [];
+
+// ══════════════════════════════
+//  NAVIGATION
+// ══════════════════════════════
+function showPage(p) {
+  document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
+  document.getElementById('page-' + p).classList.add('active');
+  const nav = document.getElementById('bottomNav');
+  const dashPages = ['game','deposit','withdraw'];
+  if (currentUser && dashPages.includes(p)) {
+    nav.classList.add('show');
+    document.querySelectorAll('.bn-btn').forEach(b => b.classList.remove('active'));
+    const a = document.getElementById('bn-' + p);
+    if (a) a.classList.add('active');
+    if (p === 'withdraw') document.getElementById('wdBalAmt').textContent = balance.toFixed(2);
+  } else {
+    nav.classList.remove('show');
+  }
+  window.scrollTo(0,0);
+}
+
+function showBotTab(t) { showPage(t); }
+
+// ══════════════════════════════
+//  AUTH
+// ══════════════════════════════
+function doLogin() {
+  const id = document.getElementById('loginId').value.trim();
+  const pw = document.getElementById('loginPw').value.trim();
+  if (!id || !pw) { showToast('⚠️ Fill all fields!'); return; }
+  currentUser = { username: id.split('@')[0] || id };
+  balance = parseFloat(localStorage.getItem('av_bal') || '20'); // ₹20 signup bonus
+  afterLogin();
+}
+
+function doRegister() {
+  const u = document.getElementById('regU').value.trim();
+  const m = document.getElementById('regM').value.trim();
+  const e = document.getElementById('regE').value.trim();
+  const p = document.getElementById('regP').value.trim();
+  const p2 = document.getElementById('regP2').value.trim();
+  if (!u||!m||!e||!p) { showToast('⚠️ Fill all fields!'); return; }
+  if (p !== p2) { showToast('❌ Passwords do not match!'); return; }
+  if (!/^\d{10}$/.test(m)) { showToast('⚠️ Enter valid mobile!'); return; }
+  currentUser = { username: u };
+  balance = 20; // Free ₹20 signup bonus
+  localStorage.setItem('av_bal','20');
+  showModal('🎉','Welcome! ✈️','Account created! You got ₹20 FREE signup bonus!\n\nDeposit to play with real money & win big!');
+  afterLogin();
+  launchConfetti();
+}
+
+function afterLogin() {
+  loadPendingDeposits();
+  document.getElementById('navLoginBtn').style.display = 'none';
+  document.getElementById('navRegBtn').style.display = 'none';
+  updateBalUI();
+  document.getElementById('navBal').classList.add('show');
+  showPage('game');
+  startCountdown();
+  generateFakeBets();
+}
+
+function doLogout() {
+  currentUser = null;
+  clearInterval(gameTimer); clearInterval(cdTimer); cancelAnimationFrame(animFrame);
+  document.getElementById('navLoginBtn').style.display = 'block';
+  document.getElementById('navRegBtn').style.display = 'block';
+  document.getElementById('navBal').classList.remove('show');
+  showPage('landing');
+}
+
+function updateBalUI() {
+  document.getElementById('navBalAmt').textContent = balance.toFixed(2);
+  localStorage.setItem('av_bal', balance.toString());
+}
+
+// ══════════════════════════════
+//  GAME ENGINE
+// ══════════════════════════════
+function getCrashPoint() {
+  // Provably fair-style: weighted random
+  const r = Math.random();
+  if (r < 0.35) return 1.0 + Math.random() * 0.5;      // 35% crash before 1.5x
+  if (r < 0.60) return 1.5 + Math.random() * 1.0;      // 25% between 1.5–2.5x
+  if (r < 0.78) return 2.5 + Math.random() * 2.5;      // 18% between 2.5–5x
+  if (r < 0.90) return 5 + Math.random() * 10;         // 12% between 5–15x
+  if (r < 0.97) return 15 + Math.random() * 35;        // 7% between 15–50x
+  return 50 + Math.random() * 150;                      // 3% mega win
+}
+
+function startCountdown() {
+  gameState = 'waiting';
+  countdown = 5;
+  betPlaced = false; cashedOut = false;
+  multiplier = 1.00;
+  graphPoints = [];
+  crashAt = getCrashPoint();
+
+  // Reset UI
+  document.getElementById('multNum').className = 'mult-num waiting';
+  document.getElementById('multNum').textContent = 'Waiting...';
+  document.getElementById('multLabel').textContent = 'Next round starting';
+  document.getElementById('crashOverlay').classList.remove('show');
+  document.getElementById('raysEl').classList.remove('active');
+  document.getElementById('cdPill').classList.add('show');
+  document.getElementById('cdNum').textContent = countdown;
+  document.getElementById('btnPlaceBet').style.display = 'flex';
+  document.getElementById('btnCashout').style.display = 'none';
+  document.getElementById('btnCancel').style.display = 'none';
+  resetPlane();
+  clearCanvas();
+
+  cdTimer = setInterval(() => {
+    countdown--;
+    document.getElementById('cdNum').textContent = countdown;
+    if (countdown <= 0) {
+      clearInterval(cdTimer);
+      document.getElementById('cdPill').classList.remove('show');
+      startFlight();
+    }
+  }, 1000);
+}
+
+function resetPlane() {
+  const pw = document.getElementById('planeWrap');
+  pw.style.transition = 'none';
+  pw.style.left = '8%';
+  pw.style.bottom = '10%';
+  pw.style.opacity = '1';
+  document.getElementById('explosionEl').classList.remove('show');
+  document.getElementById('explosionEl').style.display = 'none';
+}
+
+function clearCanvas() {
+  const canvas = document.getElementById('graphCanvas');
+  const ctx = canvas.getContext('2d');
+  canvas.width = canvas.offsetWidth;
+  canvas.height = canvas.offsetHeight;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+}
+
+let flightStart = 0;
+function startFlight() {
+  gameState = 'flying';
+  flightStart = Date.now();
+  multiplier = 1.00;
+  document.getElementById('multNum').className = 'mult-num flying';
+  document.getElementById('multLabel').textContent = 'FLYING...';
+  document.getElementById('raysEl').classList.add('active');
+  roundNumber++;
+  document.getElementById('roundNum').textContent = roundNumber;
+
+  if (betPlaced) {
+    document.getElementById('btnPlaceBet').style.display = 'none';
+    document.getElementById('btnCashout').style.display = 'flex';
+    document.getElementById('btnCancel').style.display = 'none';
+  }
+
+  animFrame = requestAnimationFrame(gameTick);
+}
+
+function gameTick() {
+  const elapsed = (Date.now() - flightStart) / 1000;
+  // Exponential growth
+  multiplier = Math.max(1.00, Math.pow(1.06, elapsed * 8) * 1.0);
+
+  if (multiplier >= crashAt) {
+    doCrash();
+    return;
+  }
+
+  // Auto cashout
+  const ac = parseFloat(document.getElementById('autoCashout').value);
+  if (betPlaced && !cashedOut && ac > 1.0 && multiplier >= ac) {
+    cashout();
+  }
+
+  // Update display
+  const el = document.getElementById('multNum');
+  el.textContent = multiplier.toFixed(2) + 'x';
+
+  // Update cashout button
+  if (betPlaced && !cashedOut) {
+    const profit = (betAmount * multiplier).toFixed(2);
+    document.getElementById('cashoutVal').textContent = '₹' + profit;
+  }
+
+  // Move plane
+  const progress = Math.min(elapsed / 6, 1);
+  const px = 8 + progress * 75;
+  const py = 10 + progress * 65;
+  const pw = document.getElementById('planeWrap');
+  pw.style.transition = 'none';
+  pw.style.left = px + '%';
+  pw.style.bottom = py + '%';
+
+  // Draw graph
+  drawGraph(progress);
+
+  animFrame = requestAnimationFrame(gameTick);
+}
+
+function drawGraph(progress) {
+  const canvas = document.getElementById('graphCanvas');
+  const ctx = canvas.getContext('2d');
+  canvas.width = canvas.offsetWidth;
+  canvas.height = canvas.offsetHeight;
+  const w = canvas.width, h = canvas.height;
+
+  // Grid lines
+  ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 5; i++) {
+    ctx.beginPath(); ctx.moveTo(0, h * i / 5); ctx.lineTo(w, h * i / 5); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(w * i / 5, 0); ctx.lineTo(w * i / 5, h); ctx.stroke();
+  }
+
+  // Curve
+  ctx.beginPath();
+  ctx.moveTo(0, h);
+  const pts = Math.max(2, Math.floor(progress * 100));
+  for (let i = 0; i <= pts; i++) {
+    const t = i / 100;
+    const x = t * w * 0.9;
+    const curveY = h - (h * 0.85 * Math.pow(t, 0.7) * progress);
+    if (i === 0) ctx.moveTo(x, h); else ctx.lineTo(x, curveY);
+  }
+  ctx.lineTo(progress * w * 0.9, h);
+  ctx.closePath();
+
+  // Gradient fill
+  const grad = ctx.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, 'rgba(232,35,42,0.5)');
+  grad.addColorStop(1, 'rgba(232,35,42,0.05)');
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // Curve line
+  ctx.beginPath();
+  ctx.moveTo(0, h);
+  for (let i = 0; i <= pts; i++) {
+    const t = i / 100;
+    const x = t * w * 0.9;
+    const curveY = h - (h * 0.85 * Math.pow(t, 0.7) * progress);
+    if (i === 0) ctx.moveTo(x, h); else ctx.lineTo(x, curveY);
+  }
+  ctx.strokeStyle = 'rgba(232,35,42,0.9)';
+  ctx.lineWidth = 3;
+  ctx.shadowColor = 'rgba(232,35,42,0.8)';
+  ctx.shadowBlur = 8;
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+}
+
+function doCrash() {
+  cancelAnimationFrame(animFrame);
+  gameState = 'crashed';
+
+  const finalMult = multiplier.toFixed(2);
+  document.getElementById('multNum').className = 'mult-num crashed';
+  document.getElementById('multNum').textContent = finalMult + 'x';
+  document.getElementById('multLabel').textContent = 'FLEW AWAY!';
+  document.getElementById('crashOverlay').classList.add('show');
+  document.getElementById('crashMult').textContent = '@ ' + finalMult + 'x';
+  document.getElementById('raysEl').classList.remove('active');
+
+  // Explosion
+  const pw = document.getElementById('planeWrap');
+  const ex = document.getElementById('explosionEl');
+  ex.style.left = pw.style.left;
+  ex.style.bottom = pw.style.bottom;
+  ex.style.display = 'block';
+  ex.classList.add('show');
+  pw.style.opacity = '0';
+
+  // Add to history
+  addHistory(finalMult);
+
+  // Hide buttons
+  document.getElementById('btnCashout').style.display = 'none';
+  document.getElementById('btnPlaceBet').style.display = 'flex';
+  document.getElementById('btnPlaceBet').disabled = true;
+
+  if (betPlaced && !cashedOut) {
+    showToast('✈️ Flew away at ' + finalMult + 'x! You lost ₹' + betAmount);
+    betPlaced = false;
+  }
+
+  // Update fake bets
+  updateFakeBetsCrashed(finalMult);
+
+  setTimeout(() => {
+    ex.classList.remove('show');
+    ex.style.display = 'none';
+    document.getElementById('btnPlaceBet').disabled = false;
+    startCountdown();
+  }, 3000);
+}
+
+function addHistory(mult) {
+  const f = parseFloat(mult);
+  let cls = 'hb-low';
+  if (f >= 10) cls = 'hb-mega';
+  else if (f >= 3) cls = 'hb-high';
+  else if (f >= 1.5) cls = 'hb-mid';
+  const hist = document.getElementById('multHistory');
+  const badge = document.createElement('div');
+  badge.className = 'hist-badge ' + cls;
+  badge.textContent = mult + 'x';
+  hist.insertBefore(badge, hist.firstChild);
+  if (hist.children.length > 15) hist.removeChild(hist.lastChild);
+}
+
+// ══════════════════════════════
+//  BETTING
+// ══════════════════════════════
+function placeBet() {
+  if (!currentUser) { showPage('login'); return; }
+  if (gameState !== 'waiting') { showToast('⏳ Wait for next round!'); return; }
+  const amt = parseFloat(document.getElementById('betAmt').value);
+  if (!amt || amt < 1) { showToast('⚠️ Enter valid bet amount!'); return; }
+  if (amt > balance) { showToast('❌ Insufficient balance! Deposit first.'); return; }
+  betAmount = amt;
+  betPlaced = true;
+  cashedOut = false;
+  balance -= amt;
+  updateBalUI();
+  document.getElementById('btnPlaceBet').style.display = 'none';
+  document.getElementById('btnCancel').style.display = 'block';
+  document.getElementById('cashoutVal').textContent = '₹' + amt.toFixed(2);
+  showToast('✈️ Bet ₹' + amt + ' placed! Ready to fly!');
+  addFakeBet(currentUser.username, amt);
+}
+
+function cancelBet() {
+  if (!betPlaced || gameState === 'flying') return;
+  balance += betAmount;
+  updateBalUI();
+  betPlaced = false; betAmount = 0;
+  document.getElementById('btnPlaceBet').style.display = 'flex';
+  document.getElementById('btnCancel').style.display = 'none';
+  showToast('Bet cancelled. ₹' + betAmount + ' returned.');
+}
+
+function cashout() {
+  if (!betPlaced || cashedOut || gameState !== 'flying') return;
+  cashedOut = true;
+  const winAmt = betAmount * multiplier;
+  balance += winAmt;
+  updateBalUI();
+  document.getElementById('btnCashout').style.display = 'none';
+  document.getElementById('btnPlaceBet').style.display = 'flex';
+
+  // Win popup
+  document.getElementById('winAmount').textContent = '₹' + winAmt.toFixed(2);
+  document.getElementById('winMult').textContent = 'at ' + multiplier.toFixed(2) + 'x';
+  const wp = document.getElementById('winPopup');
+  wp.classList.add('show');
+  launchConfetti();
+  setTimeout(() => wp.classList.remove('show'), 3000);
+  showToast('🎉 Cashed out ₹' + winAmt.toFixed(2) + ' at ' + multiplier.toFixed(2) + 'x!');
+  updateMyBetRow(winAmt, multiplier);
+}
+
+function setBet(v) { document.getElementById('betAmt').value = v; }
+function setAuto(v) { document.getElementById('autoCashout').value = v.toFixed(2); }
+function switchTab(t) {
+  document.querySelectorAll('.bet-tab').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+}
+
+// ══════════════════════════════
+//  FAKE LIVE BETS
+// ══════════════════════════════
+const fakeNames = ['rahul***','priya***','amit***','sneha***','rohan***','kiran***','dev***','riya***','vik***','pooja***','arjun***','nisha***'];
+function generateFakeBets() {
+  fakePlayers = [];
+  for (let i = 0; i < 8; i++) {
+    fakePlayers.push({
+      name: fakeNames[i % fakeNames.length],
+      bet: [10,20,50,100,200,500][Math.floor(Math.random()*6)],
+      mult: null, profit: null
+    });
+  }
+  renderLiveBets();
+}
+function addFakeBet(name, amt) {
+  fakePlayers.unshift({ name, bet: amt, mult: null, profit: null });
+  renderLiveBets();
+}
+function updateMyBetRow(profit, mult) {
+  if (fakePlayers[0] && fakePlayers[0].name === currentUser.username) {
+    fakePlayers[0].mult = mult.toFixed(2) + 'x';
+    fakePlayers[0].profit = profit;
+    renderLiveBets();
+  }
+}
+function updateFakeBetsCrashed(crashMult) {
+  fakePlayers.forEach(p => {
+    if (!p.mult) {
+      const survived = Math.random() > 0.5;
+      if (survived) {
+        const m = (1 + Math.random() * (parseFloat(crashMult) - 1)).toFixed(2);
+        p.mult = m + 'x';
+        p.profit = (p.bet * parseFloat(m)).toFixed(2);
+      } else {
+        p.mult = crashMult + 'x';
+        p.profit = null;
+      }
+    }
+  });
+  renderLiveBets();
+  setTimeout(generateFakeBets, 3500);
+}
+function renderLiveBets() {
+  const body = document.getElementById('liveBetsBody');
+  body.innerHTML = fakePlayers.map(p => `
+    <div class="lb-row">
+      <div class="lb-user">${p.name}</div>
+      <div class="lb-bet">₹${p.bet}</div>
+      <div class="lb-mult" style="color:${p.mult ? (parseFloat(p.mult) >= 2 ? 'var(--green2)' : 'var(--muted)') : 'var(--muted)'}">${p.mult || '—'}</div>
+      <div class="lb-profit ${p.profit ? 'win' : 'pending'}">${p.profit ? '₹'+p.profit : '—'}</div>
+    </div>
+  `).join('');
+}
+
+// ══════════════════════════════
+//  DEPOSIT
+// ══════════════════════════════
+function setDep(v) {
+  document.getElementById('depAmt').value = v;
+  document.querySelectorAll('.p-btn').forEach(b => b.classList.remove('sel'));
+  event.target.classList.add('sel');
+}
+function openUPI() {
+  const amt = document.getElementById('depAmt').value || '';
+  window.location.href = `upi://pay?pa=7016251020@mbk&pn=AviatorGame&am=${amt}&cu=INR&tn=Aviator+Deposit`;
+  showToast('📱 Opening UPI app...');
+}
+function copyUPI() {
+  navigator.clipboard.writeText('7016251020@mbk').then(() => {
+    const btn = document.getElementById('copyUpiBtn');
+    btn.textContent = '✅ Copied! Open your UPI app now';
+    btn.classList.add('copied');
+    showToast('✅ UPI ID copied: 7016251020@mbk');
+    launchConfetti();
+    setTimeout(() => { btn.textContent = '📋 Copy UPI — 7016251020@mbk'; btn.classList.remove('copied'); }, 3000);
+  }).catch(() => showToast('Copy: 7016251020@mbk'));
+}
+// ── DEPOSIT FLOW ──
+let pendingDeposits = JSON.parse(localStorage.getItem('av_pending_deps') || '[]');
+
+function showUTRSection() {
+  const amt = parseFloat(document.getElementById('depAmt').value);
+  if (!amt || amt < 10) { showToast('⚠️ Enter amount first! Minimum ₹10'); return; }
+  if (!currentUser) { showPage('login'); return; }
+  document.getElementById('utrSection').style.display = 'block';
+  document.getElementById('iHavePaidBtn').style.display = 'none';
+  document.getElementById('utrInput').focus();
+  // Scroll to UTR section
+  document.getElementById('utrSection').scrollIntoView({behavior:'smooth'});
+}
+
+function submitDepositRequest() {
+  const amt = parseFloat(document.getElementById('depAmt').value);
+  const utr = document.getElementById('utrInput').value.trim();
+  const mob = document.getElementById('paidMobile').value.trim();
+
+  if (!amt || amt < 10) { showToast('⚠️ Enter deposit amount!'); return; }
+  if (!utr || utr.length < 6) { showToast('⚠️ Enter valid UTR / Transaction ID!'); return; }
+  if (!mob || !/^\d{10}$/.test(mob)) { showToast('⚠️ Enter valid 10-digit mobile!'); return; }
+
+  // Create pending request
+  const req = {
+    id: 'DEP' + Date.now(),
+    amount: amt,
+    utr: utr,
+    mobile: mob,
+    status: 'pending',
+    time: new Date().toLocaleString(),
+    username: currentUser.username
+  };
+
+  pendingDeposits.unshift(req);
+  localStorage.setItem('av_pending_deps', JSON.stringify(pendingDeposits));
+
+  // Send WhatsApp notification to admin
+  const waMsg = `💰 *Deposit Request*\n\nUser: ${currentUser.username}\nAmount: ₹${amt}\nUTR/TxnID: ${utr}\nMobile: ${mob}\nUPI: 7016251020@mbk\nTime: ${req.time}\n\nPlease verify and add balance!`;
+
+  // Reset form
+  document.getElementById('depAmt').value = '';
+  document.getElementById('utrInput').value = '';
+  document.getElementById('paidMobile').value = '';
+  document.getElementById('utrSection').style.display = 'none';
+  document.getElementById('iHavePaidBtn').style.display = 'flex';
+  document.querySelectorAll('.p-btn').forEach(b => b.classList.remove('sel'));
+
+  // Show pending in UI
+  renderPendingDeposits();
+
+  // Show success pending modal
+  document.getElementById('mIcon').textContent = '⏳';
+  document.getElementById('mTitle').textContent = 'Request Submitted!';
+  document.getElementById('mBody').textContent = 'Your deposit of ₹' + amt + ' is under review.\n\nUTR: ' + utr + '\n\nBalance will be added within 5–30 minutes after admin verifies your payment.\n\nContact WhatsApp for faster processing!';
+  document.getElementById('mBtn').textContent = '💬 Send to Admin on WhatsApp';
+  document.getElementById('mBtn').onclick = () => {
+    window.open('https://wa.me/?text=' + encodeURIComponent(waMsg), '_blank');
+    closeModal();
+  };
+  document.getElementById('modal').classList.add('open');
+}
+
+function renderPendingDeposits() {
+  const wrap = document.getElementById('pendingDepsWrap');
+  const list = document.getElementById('pendingDepsList');
+  if (!pendingDeposits.length) { wrap.style.display = 'none'; return; }
+  wrap.style.display = 'block';
+  list.innerHTML = pendingDeposits.slice(0,5).map(d => `
+    <div style="background:var(--bg3);border:1px solid ${d.status==='approved'?'rgba(46,204,64,0.3)':d.status==='rejected'?'rgba(232,35,42,0.3)':'rgba(245,200,66,0.2)'};border-radius:12px;padding:12px 14px;margin-bottom:8px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <div style="font-family:'Orbitron',monospace;font-size:15px;font-weight:800;color:var(--gold);">₹${d.amount}</div>
+        <div style="padding:3px 10px;border-radius:20px;font-size:10px;font-weight:800;
+          background:${d.status==='approved'?'rgba(46,204,64,0.15)':d.status==='rejected'?'rgba(232,35,42,0.15)':'rgba(245,200,66,0.1)'};
+          color:${d.status==='approved'?'#2ecc40':d.status==='rejected'?'#ff4444':'#f5c842'};
+          border:1px solid ${d.status==='approved'?'rgba(46,204,64,0.3)':d.status==='rejected'?'rgba(232,35,42,0.3)':'rgba(245,200,66,0.2)'};">
+          ${d.status==='approved'?'✅ APPROVED':d.status==='rejected'?'❌ REJECTED':'⏳ PENDING'}
+        </div>
+      </div>
+      <div style="font-size:11px;color:rgba(255,255,255,0.4);line-height:1.6;">
+        UTR: <span style="color:rgba(255,255,255,0.7);font-family:'Orbitron',monospace;">${d.utr}</span><br>
+        ${d.time}
+      </div>
+      ${d.status==='approved'?`<div style="font-size:11px;color:#2ecc40;margin-top:5px;font-weight:700;">✅ Balance Added to Wallet!</div>`:''}
+      ${d.status==='rejected'?`<div style="font-size:11px;color:#ff4444;margin-top:5px;">❌ Payment not found. Contact support.</div>`:''}
+    </div>
+  `).join('');
+}
+
+// Admin approve function (for demo — in real app done server-side)
+function adminApprove(depId) {
+  const dep = pendingDeposits.find(d => d.id === depId);
+  if (dep && dep.status === 'pending') {
+    dep.status = 'approved';
+    balance += dep.amount;
+    updateBalUI();
+    launchConfetti();
+    localStorage.setItem('av_pending_deps', JSON.stringify(pendingDeposits));
+    renderPendingDeposits();
+    showToast('✅ ₹' + dep.amount + ' added to wallet!');
+  }
+}
+
+// Load pending deposits on page load
+function loadPendingDeposits() {
+  pendingDeposits = JSON.parse(localStorage.getItem('av_pending_deps') || '[]');
+  renderPendingDeposits();
+}
+
+// ══════════════════════════════
+//  WITHDRAW
+// ══════════════════════════════
+function submitWd() {
+  const upi = document.getElementById('wdUpi').value.trim();
+  const name = document.getElementById('wdName').value.trim();
+  const amt = parseFloat(document.getElementById('wdAmt').value);
+  const mob = document.getElementById('wdMob').value.trim();
+  if (!upi||!name||!amt||!mob) { showToast('⚠️ Fill all fields!'); return; }
+  if (amt < 100) { showToast('⚠️ Minimum withdrawal ₹100!'); return; }
+  if (amt > balance) { showToast('❌ Insufficient balance!'); return; }
+  if (!/^\d{10}$/.test(mob)) { showToast('⚠️ Enter valid mobile!'); return; }
+  balance -= amt;
+  updateBalUI();
+  const msg = `💸 *Withdrawal Request*\n\nName: ${name}\nUPI: ${upi}\nAmount: ₹${amt}\nMobile: ${mob}\nRemaining Balance: ₹${balance.toFixed(2)}\n\nPlease process my Aviator withdrawal!`;
+  document.getElementById('mBtn').onclick = () => { window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank'); closeModal(); };
+  document.getElementById('mBtn').textContent = '💬 Send on WhatsApp';
+  showModal('💸','Request Sent!',`Withdrawal of ₹${amt} to ${upi} submitted!\nProcessing: 1–24 hours.`);
+}
+
+// ══════════════════════════════
+//  MODAL & TOAST
+// ══════════════════════════════
+function showModal(icon, title, body) {
+  document.getElementById('mIcon').textContent = icon;
+  document.getElementById('mTitle').textContent = title;
+  document.getElementById('mBody').textContent = body;
+  document.getElementById('modal').classList.add('open');
+}
+function closeModal() {
+  document.getElementById('modal').classList.remove('open');
+  document.getElementById('mBtn').textContent = '✅ Continue';
+  document.getElementById('mBtn').onclick = closeModal;
+}
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+// ══════════════════════════════
+//  CONFETTI
+// ══════════════════════════════
+function launchConfetti() {
+  const c = document.getElementById('confetti');
+  c.style.display = 'block';
+  c.width = window.innerWidth; c.height = window.innerHeight;
+  const ctx = c.getContext('2d');
+  const colors = ['#e8232a','#f5c842','#4ec8f4','#2ecc40','#ff88cc','#a855f7'];
+  const pieces = Array.from({length:80},()=>({
+    x:Math.random()*c.width,y:-10,
+    r:Math.random()*6+3,d:Math.random()*2+1.5,
+    color:colors[Math.floor(Math.random()*colors.length)],
+    angle:0,tilt:Math.random()*10-5
+  }));
+  let f=0;
+  const loop=()=>{
+    ctx.clearRect(0,0,c.width,c.height);
+    pieces.forEach(p=>{
+      p.y+=p.d;p.x+=Math.sin(p.angle)*1.5;p.angle+=0.05;
+      ctx.beginPath();ctx.lineWidth=p.r/2;ctx.strokeStyle=p.color;
+      ctx.moveTo(p.x+p.tilt+p.r/4,p.y);ctx.lineTo(p.x+p.tilt,p.y+p.tilt+p.r/4);ctx.stroke();
+    });
+    f++;
+    if(f<120)requestAnimationFrame(loop);
+    else{ctx.clearRect(0,0,c.width,c.height);c.style.display='none';}
+  };
+  loop();
+}
+
+// Init canvas size
+window.addEventListener('resize', () => {
+  if (gameState !== 'waiting') clearCanvas();
+});
+</script>
+</body>
+</html>
